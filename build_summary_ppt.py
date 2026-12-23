@@ -32,12 +32,12 @@ IDLE_NOTES = OUTPUT / "idle_vs_active_notes.json"
 PLOTS = OUTPUT / "plots"
 DESCRIPTIONS = OUTPUT / "bad_spot_descriptions.json"
 ROUTE_PLOT = PLOTS / "excel_cover_active_route.png"
-SUMMARY_VERSION = "1.00"
+SUMMARY_VERSION = "1.01"
 _TOC_SLIDE = None  # set during build(); footers link back here
 INTRO_RSRP_MAP = PLOTS / "ppt_intro_active_rsrp.png"
 DEST = OUTPUT / f"Rajshahi_DriveTest_Summary_v{SUMMARY_VERSION}.pptx"
 LATEST_PPT = OUTPUT / "Rajshahi_DriveTest_Summary.pptx"
-EXCEL_VERSION = "1.00"
+EXCEL_VERSION = "1.01"
 # Drop/Fail right panel — When / Solution / Key L3 only (full Root lives under map).
 # Never ellipsis-truncate Solution/Root; add a 3rd full-text slide per call when needed.
 DROP_PANEL_LEFT = 7.75
@@ -369,7 +369,14 @@ def _set_run(run, text: str, size: int, color: RGBColor, bold: bool = False) -> 
     run.font.italic = False
 
 
+def _require_size(width, height, what: str) -> None:
+    """PowerPoint repairs a deck when a shape extent is zero or negative."""
+    if int(width) <= 0 or int(height) <= 0:
+        raise SystemExit(f"{what} has a non-positive size: width={int(width)} height={int(height)}")
+
+
 def _box(slide, left, top, width, height, fill: RGBColor, line: RGBColor | None = None):
+    _require_size(width, height, "Box")
     shape = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, left, top, width, height)
     shape.fill.solid()
     shape.fill.fore_color.rgb = fill
@@ -387,6 +394,7 @@ def _box(slide, left, top, width, height, fill: RGBColor, line: RGBColor | None 
 
 def _text(slide, left, top, width, height, text: str, size: int, color: RGBColor,
           bold: bool = False, align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP):
+    _require_size(width, height, f"Text box {text!r}")
     shape = slide.shapes.add_textbox(left, top, width, height)
     frame = shape.text_frame
     frame.word_wrap = True
@@ -878,15 +886,27 @@ def _kpi(prs: Presentation, spec: dict, page: int, pages: int) -> None:
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     _heading(slide, spec["title"] + "  ·  plot and summary")
     _text(slide, Inches(0.36), Inches(0.66), Inches(12.6), Inches(0.42), spec["rule"], 14, MUTED)
-    left = 0.28
-    for path, caption in ((spec["active"], "Active"), (spec["idle"], "Idle")):
+    # Two route maps plus the stats panel must fit on the 13.33 in slide.
+    # RSRQ and SINR maps are wide enough that a fixed 4.90 in height pushes the
+    # panel past the right edge and writes a negative text-box width. PowerPoint
+    # then asks to repair the file.
+    aspects = []
+    for path in (spec["active"], spec["idle"]):
         with Image.open(path) as source:
-            aspect = source.width / source.height
-        height = 4.90
+            aspects.append(source.width / source.height)
+    min_panel = 3.40
+    gap = 0.16
+    max_maps = 13.05 - 0.28 - (gap * 2) - min_panel
+    height = 4.90
+    natural = sum(height * aspect for aspect in aspects)
+    if natural > max_maps:
+        height = height * max_maps / natural
+    left = 0.28
+    for path, caption, aspect in zip((spec["active"], spec["idle"]), ("Active", "Idle"), aspects):
         width = height * aspect
         _text(slide, Inches(left), Inches(1.10), Inches(width), Inches(0.26), caption, 14, NAVY, True, PP_ALIGN.CENTER)
         slide.shapes.add_picture(_jpeg(path, width=900), Inches(left), Inches(1.38), Inches(width), Inches(height))
-        left += width + 0.16
+        left += width + gap
     panel = left
     panel_w = 13.05 - panel
     _text(slide, Inches(panel), Inches(1.10), Inches(panel_w), Inches(0.28), "ACTIVE", 13, NAVY, True)
@@ -898,7 +918,10 @@ def _kpi(prs: Presentation, spec: dict, page: int, pages: int) -> None:
     _text(slide, Inches(panel), Inches(top), Inches(panel_w), Inches(0.28), "IDLE", 13, NAVY, True)
     top += 0.30
     for label, value in spec["idle_stats"]:
-        _stat(slide, panel, top, panel_w, label, value)
+        if value == "Not in the Idle log":
+            _text(slide, Inches(panel), Inches(top), Inches(panel_w), Inches(0.30), f"{label}: {value}", 13, INK)
+        else:
+            _stat(slide, panel, top, panel_w, label, value)
         top += 0.30
     top += 0.12
     _text(slide, Inches(panel), Inches(top), Inches(panel_w), Inches(0.26), "LEGEND", 13, NAVY, True)
@@ -2185,6 +2208,7 @@ def _draw_colored_l3_lines(
 def _text_tight(slide, left, top, width, height, text: str, size: int, color: RGBColor,
                 bold: bool = False, align=PP_ALIGN.LEFT):
     """Panel body text with zero paragraph gaps (prevents overflow past the shape)."""
+    _require_size(Inches(width), Inches(height), f"Tight text box {text!r}")
     shape = slide.shapes.add_textbox(Inches(left), Inches(top), Inches(width), Inches(height))
     frame = shape.text_frame
     frame.word_wrap = True
@@ -4058,6 +4082,24 @@ def _wire_link(slide, label: str, target) -> None:
     raise SystemExit(f"Missing link {label}")
 
 
+def _assert_pptx_positive_extents(path: Path) -> None:
+    """Fail the publish if PowerPoint would have to repair a shape size."""
+    ns = {"a": "http://schemas.openxmlformats.org/drawingml/2006/main"}
+    bad = []
+    with zipfile.ZipFile(path) as archive:
+        for name in archive.namelist():
+            if not (name.startswith("ppt/slides/slide") and name.endswith(".xml")):
+                continue
+            root = etree.fromstring(archive.read(name))
+            for ext in root.xpath("//a:ext", namespaces=ns):
+                cx = int(ext.get("cx") or 0)
+                cy = int(ext.get("cy") or 0)
+                if cx <= 0 or cy <= 0:
+                    bad.append(f"{name} cx={cx} cy={cy}")
+    if bad:
+        raise SystemExit("PowerPoint cannot open shapes with a non-positive size:\n" + "\n".join(bad[:20]))
+
+
 def build() -> Path:
     if not REPORT.exists():
         raise SystemExit(f"Missing {REPORT.name}")
@@ -4348,6 +4390,7 @@ def build() -> Path:
 
     OUTPUT.mkdir(parents=True, exist_ok=True)
     prs.save(DEST)
+    _assert_pptx_positive_extents(DEST)
     import shutil
 
     shutil.copy2(DEST, LATEST_PPT)

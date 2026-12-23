@@ -27,7 +27,7 @@ GSM_TEAL = "0B5F78"
 GSM_FILL = "D5EFF7"
 INK = "1A1A1A"
 
-REPORT_VERSION = "1.00"
+REPORT_VERSION = "1.01"
 SRC = Path("output/Rajshahi_DriveTest_Report.xlsx")
 DEST = Path(f"output/Rajshahi_DriveTest_Report_v{REPORT_VERSION}.xlsx")
 LATEST = Path("output/Rajshahi_DriveTest_Report.xlsx")

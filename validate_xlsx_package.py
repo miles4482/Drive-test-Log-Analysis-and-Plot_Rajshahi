@@ -15,7 +15,7 @@ accept, so this checks what Excel is strict about:
 * drawing anchors have from/ext|to/object/clientData in order, ids are unique
 * chart formulas only reference sheets that exist
 
-Usage: python validate_xlsx_package.py output/Rajshahi_DriveTest_Report_v1.00.xlsx [...]
+Usage: python validate_xlsx_package.py output/Rajshahi_DriveTest_Report_v1.01.xlsx [...]
 """
 from __future__ import annotations
 

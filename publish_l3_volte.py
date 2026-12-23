@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Publish Rajshahi Drive-Test Report v1.00.
+"""Publish Rajshahi Drive-Test Report v1.01.
 
 Starts from the workbook that already has Call Drop_Fail RCA and grafts two sheets:
 
@@ -17,7 +17,7 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
-REPORT_VERSION = "1.00"
+REPORT_VERSION = "1.01"
 SRC = Path("output/Rajshahi_DriveTest_Report.xlsx")
 DEST = Path(f"output/Rajshahi_DriveTest_Report_v{REPORT_VERSION}.xlsx")
 LATEST = Path("output/Rajshahi_DriveTest_Report.xlsx")
