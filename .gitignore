@@ -9,6 +9,10 @@ output/*.csv
 output/*.xlsx
 !output/Rajshahi_DriveTest_Report.xlsx
 !output/Rajshahi_DriveTest_Report_v*.xlsx
+!output/L3_REPORT_FOR_RAJSHAHI.xlsx
+!output/L3_REPORT_FOR_RAJSHAHI.md
+!output/L3_REPORT_FOR_RAJSHAHI_*.xlsx
+!output/l3_scope.json
 output/*.parquet
 output/*.csv.gz
 output/plots/*

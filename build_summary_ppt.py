@@ -32,12 +32,12 @@ IDLE_NOTES = OUTPUT / "idle_vs_active_notes.json"
 PLOTS = OUTPUT / "plots"
 DESCRIPTIONS = OUTPUT / "bad_spot_descriptions.json"
 ROUTE_PLOT = PLOTS / "excel_cover_active_route.png"
-SUMMARY_VERSION = "1.01"
+SUMMARY_VERSION = "1.02"
 _TOC_SLIDE = None  # set during build(); footers link back here
 INTRO_RSRP_MAP = PLOTS / "ppt_intro_active_rsrp.png"
 DEST = OUTPUT / f"Rajshahi_DriveTest_Summary_v{SUMMARY_VERSION}.pptx"
 LATEST_PPT = OUTPUT / "Rajshahi_DriveTest_Summary.pptx"
-EXCEL_VERSION = "1.01"
+EXCEL_VERSION = "1.02"
 # Drop/Fail right panel — When / Solution / Key L3 only (full Root lives under map).
 # Never ellipsis-truncate Solution/Root; add a 3rd full-text slide per call when needed.
 DROP_PANEL_LEFT = 7.75
@@ -2950,6 +2950,13 @@ def _drop_fail_l3_detail_slide(
     return slide
 
 
+def _l3_scope() -> dict:
+    path = OUTPUT / "l3_scope.json"
+    if not path.exists():
+        return {}
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
 def _l3_section_summary() -> list[tuple]:
     from collections import Counter, OrderedDict
     from openpyxl import load_workbook
@@ -2958,12 +2965,18 @@ def _l3_section_summary() -> list[tuple]:
         return [("Section", "Parameters", "Different", "Robi only", "GP only", "Same")]
     wb = load_workbook(L3_REPORT, data_only=True)
     ws = wb["Comparison"]
+    rows_raw = list(ws.iter_rows(values_only=True))
+    header = [str(v or "").strip() for v in (rows_raw[0] if rows_raw else [])]
+    try:
+        status_idx = header.index("Status")
+    except ValueError:
+        status_idx = 7 if len(header) > 7 else 5
     by_sec: OrderedDict[str, Counter] = OrderedDict()
-    for row in list(ws.iter_rows(values_only=True))[1:]:
+    for row in rows_raw[1:]:
         if not row or not row[0]:
             continue
         sec = str(row[0])
-        status = str(row[5] or "").strip()
+        status = str(row[status_idx] or "").strip() if len(row) > status_idx else ""
         by_sec.setdefault(sec, Counter())
         by_sec[sec]["Parameters"] += 1
         if status == "Different":
@@ -2981,6 +2994,7 @@ def _l3_section_summary() -> list[tuple]:
         for key in ("Parameters", "Different", "Robi only", "GP only", "Same"):
             totals[key] += c[key]
     rows.append(("Total", totals["Parameters"], totals["Different"], totals["Robi only"], totals["GP only"], totals["Same"]))
+    wb.close()
     return rows
 
 
@@ -2988,16 +3002,17 @@ def _l3_data_slide(prs: Presentation, page: int, pages: int):
     """Layer 3 message analysis for Data — Robi vs GP parameter summary."""
     slide = prs.slides.add_slide(prs.slide_layouts[6])
     _heading(slide, "L3 Parameter Benchmark Vs competitor")
+    scope = _l3_scope()
     _text(
         slide, Inches(0.36), Inches(0.68), Inches(12.4), Inches(0.40),
-        "Data Layer 3 for the L3 parameter benchmark was not in the Rajshahi upload.",
+        scope.get("source")
+        or "Rajshahi Layer 3 messages — Robi vs Grameenphone parameter comparison.",
         14, MUTED,
     )
     if not L3_REPORT.exists():
         _text(
             slide, Inches(0.40), Inches(1.30), Inches(12.4), Inches(1.4),
-            "The Rajshahi upload has no Data Layer 3 files, so this report does not compare Robi and Grameenphone L3 parameters. "
-            "No Rajshahi Data Layer 3 comparison is filled on this slide.",
+            "The Rajshahi Layer 3 workbook is missing, so this slide does not compare Robi and Grameenphone L3 parameters.",
             16, INK,
         )
         _footer(slide, page, pages)
@@ -3032,10 +3047,8 @@ def _l3_data_slide(prs: Presentation, page: int, pages: int):
             x += width
         top += row_h
 
-    notes = (
-        "Main gaps: Idle mode (s-NonIntraSearch 54 vs 10 dB; t300 1000 vs 200 ms). "
-        "Connected A3 matches; Event A4 differs (Robi −124 dBm sparse vs GP −116 dBm). "
-        "Frame: TDD sa2; ssp7 (Robi) vs ssp5 (GP)."
+    notes = scope.get("notes") or (
+        "Rajshahi Layer 3 parameter comparison. See the L3 parameter report sheet for every audited setting."
     )
     _text(slide, Inches(0.40), Inches(top + 0.20), Inches(12.2), Inches(0.70), notes, 14, INK)
     _footer(slide, page, pages)
@@ -3928,10 +3941,10 @@ def _l3_data_summary_slide(prs: Presentation, page: int, pages: int) -> object:
         return _highlight_summary(
             prs, page, pages,
             title="Layer 3 Data Summary",
-            corner="Data Layer 3 not uploaded",
+            corner="Layer 3 workbook missing",
             hero_label="Parameters",
             hero_value="—",
-            hero_note="No Rajshahi Data Layer 3",
+            hero_note="No Rajshahi L3 report file",
             mix_title="Comparison mix",
             mix=[("Unavailable", 1, MUTED)],
             headers=["Reading", "Count", "Share", "What it means"],
@@ -3941,8 +3954,8 @@ def _l3_data_summary_slide(prs: Presentation, page: int, pages: int) -> object:
             ],
             total_row=["All parameters", "—", "—", "No Rajshahi Data Layer 3 comparison is filled here."],
             note=(
-                "Data Layer 3 for the L3 parameter benchmark was not in the Rajshahi upload. "
-                "This report does not compare Robi and Grameenphone L3 parameters, because Data Layer 3 was not in the Rajshahi upload."
+                "The Rajshahi Layer 3 workbook is missing. "
+                "Run build_l3_report_rajshahi.py from the uploaded Layer 3 messages before this summary is filled."
             ),
             link_text="Open Layer 3 Data analysis",
         )
@@ -3978,11 +3991,8 @@ def _l3_data_summary_slide(prs: Presentation, page: int, pages: int) -> object:
             (["GP only", str(gp_only), f"{100 * gp_only / params:.0f}%", "The parameter is present in the Grameenphone log only."], TEAL),
         ],
         total_row=["All parameters", str(params), "100%", f"The largest gaps are in {gap_text}."],
-        note=(
-            "Main gaps: Idle mode s-NonIntraSearch is 54 dB on Robi and 10 dB on Grameenphone, "
-            "and t300 is 1000 ms on Robi and 200 ms on Grameenphone. "
-            "Connected A3 matches. Event A4 differs: Robi −124 dBm, Grameenphone −116 dBm. "
-            "Frame structure is TDD sa2, with ssp7 on Robi and ssp5 on Grameenphone."
+        note=_l3_scope().get("notes") or (
+            "Rajshahi Layer 3 parameter comparison. See the L3 parameter report sheet for every audited setting."
         ),
         link_text="Open Layer 3 Data analysis",
     )
@@ -4335,7 +4345,7 @@ def build() -> Path:
             ),
             (
                 "L3 Parameter Benchmark Vs competitor",
-                "Data Layer 3 was not uploaded, so the competitor comparison is unavailable.",
+                "Robi vs Grameenphone from the uploaded Rajshahi Layer 3 messages.",
                 l3_data_card,
             ),
             (

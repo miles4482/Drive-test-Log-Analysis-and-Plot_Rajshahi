@@ -1,0 +1,20 @@
+{
+  "n_params": 238,
+  "n_diff": 238,
+  "robi_messages": 13059,
+  "gp_messages": 0,
+  "source": "volte dropped calls_layer3.rar + volte failed calls_layer3.rar (decoded LTE-RRC)",
+  "bullets": [
+    "Grameenphone Layer 3 is not in the Rajshahi upload (13,059 Robi messages, 0 GP). Every comparison row is Robi only until GP Data Layer 3 is added.",
+    "Robi s_NonIntraSearch: 7 \u2192 14 dB (189 samples). GP not seen.",
+    "Robi t300: ms1000 (189 samples). GP not seen.",
+    "Robi antennaPortsCount: an2 (83 samples). GP not seen.",
+    "Robi specialSubframePatterns: ssp7 (7 samples). GP not seen.",
+    "Robi a3_Offset: 2 \u2192 1 dB (355 samples). GP not seen."
+  ],
+  "notes": "Grameenphone Layer 3 is not in the Rajshahi upload (13,059 Robi messages, 0 GP). Every comparison row is Robi only until GP Data Layer 3 is added. Robi s_NonIntraSearch: 7 \u2192 14 dB (189 samples). GP not seen. Robi t300: ms1000 (189 samples). GP not seen. Robi antennaPortsCount: an2 (83 samples). GP not seen. Robi specialSubframePatterns: ssp7 (7 samples). GP not seen. Robi a3_Offset: 2 \u2192 1 dB (355 samples). GP not seen.",
+  "same": 0,
+  "different": 0,
+  "robi_only": 238,
+  "gp_only": 0
+}

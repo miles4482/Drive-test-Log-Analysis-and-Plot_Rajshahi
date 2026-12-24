@@ -4,7 +4,8 @@ LTE **IDLE Mode scanner** and **Active Mode UE** logs from **Rajshahi** (Robi). 
 
 ## Download the published report
 
-- [Rajshahi_DriveTest_Report_v1.01.xlsx](https://github.com/miles4482/Drive-test-Log-Analysis-and-Plot_Rajshahi/raw/cursor/rajshahi-drive-test-report/output/Rajshahi_DriveTest_Report_v1.01.xlsx)
+- [Rajshahi_DriveTest_Report_v1.02.xlsx](https://github.com/miles4482/Drive-test-Log-Analysis-and-Plot_Rajshahi/raw/cursor/rajshahi-l3-parameter-report/output/Rajshahi_DriveTest_Report_v1.02.xlsx)
+- [L3_REPORT_FOR_RAJSHAHI.xlsx](https://github.com/miles4482/Drive-test-Log-Analysis-and-Plot_Rajshahi/raw/cursor/rajshahi-l3-parameter-report/output/L3_REPORT_FOR_RAJSHAHI.xlsx)
 - [Rajshahi_DriveTest_Summary_v1.01.pptx](https://github.com/miles4482/Drive-test-Log-Analysis-and-Plot_Rajshahi/raw/cursor/rajshahi-drive-test-report/output/Rajshahi_DriveTest_Summary_v1.01.pptx)
 - [Rajshahi_DriveTest_Web_v1.01.zip](https://github.com/miles4482/Drive-test-Log-Analysis-and-Plot_Rajshahi/raw/cursor/rajshahi-drive-test-report/output/Rajshahi_DriveTest_Web_v1.01.zip)
 
@@ -27,7 +28,7 @@ The Rajshahi Idle export has RSRP. It has no RSRQ or SINR columns. Idle RSRP is 
 
 The Rajshahi Active export has no Raw Session Id.
 
-Data Layer 3 for the L3 parameter benchmark was not in this upload. The L3 parameter sheet and the matching PowerPoint slides say that.
+The L3 parameter comparison uses the uploaded Layer 3 messages (`volte dropped calls_layer3.rar` and `volte failed calls_layer3.rar`). Those dumps carry **13,059 Robi** RRC/NAS/SIP messages and **0 Grameenphone** messages, so the comparison sheet is Robi-only until GP Layer 3 is added. Rebuild with `python build_l3_report_rajshahi.py`.
 
 ## How to rebuild
 
@@ -41,10 +42,11 @@ python analyze_volte_rca.py
 python build_cst_rca.py
 python build_csfb_rca.py
 python publish_drop_fail.py
+python build_l3_report_rajshahi.py
 python publish_l3_volte.py
 python publish_cst_analysis.py
 python publish_csfb.py
-python validate_xlsx_package.py output/Rajshahi_DriveTest_Report_v1.01.xlsx
+python validate_xlsx_package.py output/Rajshahi_DriveTest_Report_v1.02.xlsx
 python build_feeder.py
 python build_web_map.py
 python build_summary_ppt.py

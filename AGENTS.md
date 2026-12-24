@@ -27,9 +27,12 @@ the Idle log. Do not invent Idle RSRQ or SINR samples.
 The Rajshahi Active export has Operator and Cell Id. It has no Raw Session Id.
 Keep Raw Session Id when a later export has it.
 
-Data Layer 3 for the L3 parameter benchmark was not in this upload. Say
-that on the L3 parameter sheet and the matching PowerPoint slides. Do not
-copy the Bogura L3 comparison.
+Use the uploaded Rajshahi Layer 3 messages
+(`volte dropped calls_layer3.rar` and `volte failed calls_layer3.rar`)
+for the L3 parameter benchmark. Compare Robi vs Grameenphone from those
+files only. Do not copy the Bogura L3 comparison. If Grameenphone Layer 3
+is not in the decode, keep the GP columns empty and say that on the L3
+parameter sheet. Rebuild with `python build_l3_report_rajshahi.py`.
 
 Analyse every Robi Dropped or Failed call. Where Layer 3 is missing, say
 so and keep the root cause on the call-list and RF evidence.

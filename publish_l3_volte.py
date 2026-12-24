@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Publish Rajshahi Drive-Test Report v1.01.
+"""Publish Rajshahi Drive-Test Report v1.02.
 
 Starts from the workbook that already has Call Drop_Fail RCA and grafts two sheets:
 
-- ``L3 parameter report`` — Robi vs GP L3 parameter comparison (Differences + summary)
+- ``L3 parameter report`` — Robi vs GP L3 parameter comparison (Comparison + summary)
 - ``Volte Call Analysis`` — VoLTE CST segments, timings, and call list
 """
 from __future__ import annotations
 
+import json
 import re
 import shutil
 import zipfile
@@ -17,7 +18,8 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 
-REPORT_VERSION = "1.01"
+REPORT_VERSION = "1.02"
+SCOPE_JSON = Path("output/l3_scope.json")
 SRC = Path("output/Rajshahi_DriveTest_Report.xlsx")
 DEST = Path(f"output/Rajshahi_DriveTest_Report_v{REPORT_VERSION}.xlsx")
 LATEST = Path("output/Rajshahi_DriveTest_Report.xlsx")
@@ -86,8 +88,14 @@ def _copy_table(ws_out, start_row: int, src_ws, *, title: str | None = None) -> 
         ws_out.row_dimensions[row].height = 24
         row += 1
 
+    status_idx = None
     for r_idx, src_row in enumerate(src_ws.iter_rows(values_only=True), start=1):
         is_hdr = r_idx == 1
+        if is_hdr:
+            for i, val in enumerate(src_row):
+                if str(val or "").strip().lower() == "status":
+                    status_idx = i
+                    break
         for c_idx, val in enumerate(src_row, start=1):
             text = "" if val is None else str(val)
             if is_hdr:
@@ -96,7 +104,9 @@ def _copy_table(ws_out, start_row: int, src_ws, *, title: str | None = None) -> 
                 )
             else:
                 fill = LIGHT if (r_idx % 2 == 0) else CARD
-                status = str(src_row[5]) if len(src_row) > 5 and src_row[5] is not None else ""
+                status = ""
+                if status_idx is not None and len(src_row) > status_idx and src_row[status_idx] is not None:
+                    status = str(src_row[status_idx])
                 color = NAVY
                 if status == "Different":
                     color = RED
@@ -116,46 +126,56 @@ def build_l3_volte_workbook() -> Path:
     ws = wb.active
     ws.title = SHEET_L3
     ws.sheet_view.showGridLines = False
-    for col, width in enumerate([16, 28, 28, 42, 42, 16, 12, 12, 36], start=1):
+    widths = [22, 36, 28, 42, 46, 42, 46, 16, 14, 14, 55]
+    for col, width in enumerate(widths, start=1):
         ws.column_dimensions[get_column_letter(col)].width = width
 
+    last_col = 11
     _write(
         ws,
         1,
         1,
-        "L3 parameter report — Rajshahi",
+        "L3 parameter report — Rajshahi  ·  Robi vs Grameenphone",
         size=14,
         bold=True,
         color=WHITE,
         fill=NAVY,
     )
-    ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=9)
-    for c in range(1, 10):
+    ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=last_col)
+    for c in range(1, last_col + 1):
         ws.cell(1, c).fill = _fill(NAVY)
         ws.cell(1, c).font = _font(14, True, WHITE)
     ws.row_dimensions[1].height = 28
 
+    scope = {}
+    if SCOPE_JSON.exists():
+        scope = json.loads(SCOPE_JSON.read_text(encoding="utf-8"))
+    n_params = scope.get("n_params", "—")
+    n_diff = scope.get("n_diff", "—")
+    robi_n = scope.get("robi_messages", "—")
+    gp_n = scope.get("gp_messages", "—")
+    bullets = scope.get("bullets") or []
     summary = (
-        "Data Layer 3 for the L3 parameter benchmark was not in the Rajshahi upload.\n"
-        "This sheet does not compare Robi and Grameenphone L3 parameters.\n"
-        "No Rajshahi Data Layer 3 comparison is filled on this sheet."
+        f"{n_params} parameters were audited. {n_diff} are not the same dominant value.\n"
+        f"Source: {scope.get('source', 'Rajshahi Layer 3 messages')}. "
+        f"Robi {robi_n} messages, Grameenphone {gp_n} messages.\n"
+        + "\n".join(f"• {b}" for b in bullets)
     )
-    ws.merge_cells(start_row=2, start_column=1, end_row=2, end_column=9)
+    ws.merge_cells(start_row=2, start_column=1, end_row=2, end_column=last_col)
     _write(ws, 2, 1, summary, size=10, color=WHITE, fill=NAVY)
-    for c in range(1, 10):
+    for c in range(1, last_col + 1):
         ws.cell(2, c).fill = _fill(NAVY)
-    ws.row_dimensions[2].height = 90
+    ws.row_dimensions[2].height = 110
 
     row = 4
-    _write(ws, row, 1, "Status", size=12, bold=True, color=WHITE, fill=NAVY)
-    _write(ws, row, 2, "Unavailable", size=12, bold=True, fill=CARD)
-    row += 2
-    _write(
-        ws, row, 1,
-        "Upload Data Layer 3 for Robi and the competitor before this comparison is filled.",
-        size=11, fill=LIGHT,
-    )
-    ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=9)
+    if not L3_SRC.exists():
+        _write(ws, row, 1, "Missing output/L3_REPORT_FOR_RAJSHAHI.xlsx", size=12, bold=True, fill=CARD)
+        ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=last_col)
+    else:
+        src_wb = load_workbook(L3_SRC, data_only=True, read_only=True)
+        if "Comparison" in src_wb.sheetnames:
+            row = _copy_table(ws, row, src_wb["Comparison"], title="Comparison — every audited parameter")
+        src_wb.close()
 
     ws2 = wb.create_sheet(SHEET_VOLTE)
     ws2.sheet_view.showGridLines = False
@@ -467,7 +487,7 @@ def publish() -> Path:
     if not SRC.exists():
         raise SystemExit(f"Missing {SRC}")
     print(
-        f"Building {SHEET_L3} (Data Layer 3 was not uploaded) and {SHEET_VOLTE} "
+        f"Building {SHEET_L3} from {L3_SRC} and {SHEET_VOLTE} "
         "from the Rajshahi call-setup file",
         flush=True,
     )
